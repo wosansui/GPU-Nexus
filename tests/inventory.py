@@ -1,0 +1,37 @@
+import asyncio, json
+import settings
+from settings import ROOT, validate
+from unittest.mock import patch
+import server, demo
+
+example = json.loads((ROOT / "config/nodes.example.json").read_text("utf8"))
+assert validate(example) == example and settings.DEMO
+for field, value in [
+    ("ssh", "-o"),
+    ("ssh", "invalid host"),
+    ("ports", [[1, 33]]),
+    ("ports", [[65536, 65536]]),
+    ("gpus", 0),
+    ("fixed_probe", "false"),
+]:
+    try:
+        validate({"201": dict(example["101"], **{field: value})})
+    except ValueError:
+        continue
+    raise AssertionError(field)
+
+from starlette.requests import Request
+
+r = Request(
+    {"type": "http", "client": ("127.0.0.1", 0), "server": ("127.0.0.1", server.PORT)}
+)
+with patch(
+    "asyncio.create_subprocess_exec", side_effect=AssertionError("demo must stay local")
+):
+    import time
+
+    demo.sample(int(time.time()))
+    response = asyncio.run(server.live(r))
+    assert response["demo"] and len(response["nodes"]) == 5 and response["guardRules"]
+    assert sum(len(h["gpus"]) for h in response["nodes"]) == 40
+print("PASS inventory validation and isolated demo API")

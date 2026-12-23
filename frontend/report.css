@@ -1,0 +1,561 @@
+header .toggle b {
+  color: #21304d;
+}
+.intervalForm {
+  padding: 17px 23px 13px;
+}
+.intervalTop,
+.intervalTop h2,
+.intervalInputs,
+.hourField,
+.shortcuts,
+.intervalLive {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.intervalTop {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.intervalTop svg {
+  color: #2563eb;
+}
+.shortcuts {
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.shortcuts button {
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 500;
+  color: #38598e;
+  background: #f3f6fb;
+  border-radius: 6px;
+}
+.shortcuts button:hover,
+.shortcuts button[aria-pressed="true"] {
+  background: #e5efff;
+  color: #1658d3;
+}
+.intervalInputs {
+  gap: 14px;
+  flex-wrap: wrap;
+  color: #495d7c;
+  font-size: 13px;
+}
+.hourField {
+  flex: 1;
+  min-width: 278px;
+  white-space: nowrap;
+  gap: 8px;
+}
+.hourField select {
+  height: 38px;
+  padding: 0 8px;
+  min-width: 76px;
+  color: #182d50;
+  font-size: 14px;
+}
+.intervalInputs input {
+  flex: 1;
+  min-width: 0;
+  color: #182d50;
+  padding: 8px 12px;
+  font:
+    14px "Segoe UI",
+    sans-serif;
+  height: 38px;
+}
+.intervalInputs > button {
+  height: 38px;
+  padding-inline: 18px;
+}
+.intervalInputs > svg {
+  color: #8495ac;
+}
+.intervalHelp {
+  font-size: 12px;
+  margin-top: 10px;
+  color: #627492;
+}
+.intervalHelp [role="alert"] {
+  color: #bc2c41;
+}
+.intervalLive {
+  background: #eaf2ff;
+  color: #2357aa;
+  font-size: 13px;
+  border-radius: 9px;
+  padding: 11px 16px;
+}
+@media (max-width: 1020px) {
+  .intervalInputs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .intervalInputs > svg {
+    display: none;
+  }
+  .hourField {
+    min-width: 0;
+  }
+}
+@media (max-width: 740px) {
+  .intervalForm {
+    padding: 14px;
+  }
+  .intervalTop {
+    margin-bottom: 10px;
+  }
+  .intervalInputs {
+    gap: 10px;
+  }
+  .hourField {
+    grid-column: 1/-1;
+    font-size: 12px;
+    gap: 6px;
+  }
+  .hourField select {
+    min-width: 68px;
+    font-size: 13px;
+    padding: 0 4px;
+  }
+  .intervalInputs input {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+  .intervalInputs button:only-of-type {
+    grid-column: 1/-1;
+  }
+  .intervalInputs > button {
+    padding-inline: 5px;
+  }
+  .shortcuts button {
+    font-size: 11px;
+    padding: 5px 7px;
+  }
+  .intervalHelp {
+    font-size: 11px;
+  }
+}
+@media print {
+  .intervalForm {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .daily .banner p {
+    max-width: none;
+    text-wrap: balance;
+  }
+}
+.daily {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 1280px;
+  width: 100%;
+  margin: 0 auto;
+}
+.banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(115deg, #235df0 0%, #455ded 48%, #7055df 100%);
+  border-radius: 14px;
+  padding: 26px 30px;
+  color: white;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.banner h1 {
+  color: white;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+}
+.banner p {
+  color: #e7eeff;
+  font-size: 13px;
+  margin-top: 8px;
+}
+.reportActions,
+.reportActions label,
+.reportActions button,
+.reportIntro,
+.reportIntro > div,
+.reportKey,
+.reportKey span,
+.serverName,
+.barValue,
+.reportNotes {
+  display: flex;
+  align-items: center;
+}
+.reportActions {
+  gap: 10px;
+}
+.reportActions label,
+.reportActions button {
+  position: relative;
+  gap: 7px;
+  background: #ffffff18;
+  border: 1px solid #ffffff50;
+  border-radius: 8px;
+  color: white;
+  font-size: 13px;
+}
+.reportActions button {
+  padding: 9px 14px;
+}
+.reportActions label:hover,
+.reportActions button:hover {
+  color: #fff;
+  background: #ffffff2b;
+}
+.reportActions label svg {
+  position: absolute;
+  pointer-events: none;
+  left: 11px;
+}
+.reportActions label svg:last-child {
+  left: auto;
+  right: 10px;
+}
+.reportActions select {
+  appearance: none;
+  min-width: 129px;
+  text-align: center;
+  background: none;
+  color: #fff;
+  padding: 9px 32px;
+  border: 0;
+  box-shadow: none;
+}
+.reportActions option {
+  color: #263958;
+}
+.reportIntro {
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 1px 0;
+  color: #667796;
+  font-size: 13px;
+}
+.reportIntro > div {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.reportIntro h2 {
+  font-size: 19px;
+  font-weight: 700;
+  color: #142140;
+}
+.cpubox,
+.pos {
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+}
+.cpubox {
+  background: #2f65f4;
+  color: #fff;
+  width: 30px;
+  height: 30px;
+}
+.reportBody {
+  padding: 0 28px;
+  border-radius: 16px;
+}
+.reportGrid {
+  display: grid;
+  grid-template-columns: 202px minmax(0, 1fr) 108px 122px;
+  align-items: center;
+  gap: 26px;
+}
+.reportGrid > :nth-child(n + 3) {
+  text-align: right;
+}
+.headings {
+  padding: 20px 0 15px;
+  color: #6a7a95;
+  font-size: 13px;
+}
+.reportRow {
+  width: 100%;
+  padding: 24px 0;
+  border-top: 1px solid #ecf0f6;
+  text-align: left;
+  font-variant-numeric: tabular-nums;
+}
+.reportRow:hover {
+  background: #fafcff;
+  color: #174ec7;
+}
+.serverName {
+  gap: 13px;
+}
+.serverName b {
+  font-size: 15px;
+  font-weight: 650;
+}
+.serverName p {
+  font-size: 12px;
+  color: #72829a;
+  margin-top: 3px;
+}
+.pos {
+  font-weight: 600;
+  background: #edf3ff;
+  color: #3264de;
+  height: 25px;
+  width: 25px;
+  font-size: 12px;
+}
+.barValue {
+  gap: 14px;
+}
+.track {
+  height: 19px;
+  flex: 1;
+  background: #eef1f6;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.fill {
+  height: 100%;
+  background: linear-gradient(to right, #448fe6, #6b58ec);
+  border-radius: 6px;
+}
+.fill.high {
+  background: linear-gradient(to right, #ffcb65, #ec694e);
+}
+.barValue strong {
+  font:
+    700 17px "Segoe UI",
+    sans-serif;
+  min-width: 65px;
+  text-align: right;
+}
+.period {
+  color: #40526f;
+  font-size: 15px;
+  font-weight: 500;
+}
+.period small {
+  display: none;
+}
+.reportKey {
+  padding: 18px 0 22px;
+  gap: 20px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #677994;
+  border-top: 1px solid #edf1f6;
+}
+.reportKey span {
+  gap: 8px;
+}
+.reportKey span:last-child {
+  margin-left: auto;
+}
+.reportKey i {
+  width: 20px;
+  height: 8px;
+  border-radius: 3px;
+  background: linear-gradient(to right, #448fe6, #6b58ec);
+}
+.reportKey span:nth-child(2) i {
+  background: linear-gradient(to right, #ffcb65, #ec694e);
+}
+.reportNotes {
+  color: #687892;
+  gap: 9px;
+  font-size: 13px;
+  line-height: 1.8;
+  align-items: flex-start;
+}
+.reportNotes svg {
+  margin-top: 4px;
+  color: #4874db;
+}
+.reportNotes b {
+  color: #495f7d;
+}
+@media (max-width: 1200px) {
+  .stamp {
+    display: none;
+  }
+  aside button {
+    padding: 0 8px;
+  }
+  .brand {
+    margin-right: 10px;
+  }
+}
+@media (max-width: 1020px) {
+  .stamp {
+    display: flex;
+  }
+  .reportGrid {
+    grid-template-columns: 181px 1fr 76px 94px;
+    gap: 14px;
+  }
+  .reportBody {
+    padding: 0 18px;
+  }
+  .serverName {
+    gap: 8px;
+  }
+  .reportIntro {
+    font-size: 12px;
+  }
+}
+@media (max-width: 800px) {
+  .banner {
+    padding: 20px;
+    gap: 14px;
+  }
+  .banner h1 {
+    font-size: 23px;
+  }
+  .banner p {
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .daily {
+    gap: 13px;
+  }
+  .reportIntro,
+  .reportIntro > div {
+    gap: 7px;
+  }
+  .reportIntro h2 {
+    font-size: 16px;
+  }
+  .headings {
+    display: none;
+  }
+  .reportBody {
+    padding: 0 16px;
+  }
+  .reportRow {
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 4px;
+    padding: 18px 0;
+  }
+  .serverName {
+    grid-column: 1/-1;
+  }
+  .barValue {
+    grid-column: 1/-1;
+    gap: 9px;
+  }
+  .track {
+    height: 15px;
+  }
+  .barValue strong {
+    min-width: 55px;
+    font-size: 15px;
+  }
+  .reportGrid .period {
+    display: flex;
+    align-items: center;
+    text-align: left;
+    gap: 7px;
+    font-size: 13px;
+  }
+  .reportGrid .period:last-child {
+    justify-content: flex-end;
+  }
+  .period small {
+    display: inline;
+    color: #72829a;
+    font-size: 11px;
+  }
+  .reportKey {
+    gap: 10px 20px;
+    padding-block: 15px;
+    font-size: 11px;
+  }
+  .reportKey span:last-child {
+    margin: 0;
+  }
+  .reportNotes {
+    font-size: 12px;
+  }
+  .serverName {
+    gap: 10px;
+  }
+  .serverName p {
+    font-size: 11px;
+  }
+  .reportActions label,
+  .reportActions button {
+    font-size: 12px;
+  }
+}
+@media (max-width: 620px) {
+  .right:has(.primary) .stamp {
+    display: none;
+  }
+  .reportIntro > div span:last-child {
+    width: 100%;
+  }
+  .reportIntro {
+    align-items: flex-start;
+  }
+  .reportIntro > div {
+    flex: 1;
+  }
+  .reportIntro > span {
+    padding-top: 6px;
+  }
+  .cpubox {
+    width: 26px;
+    height: 26px;
+  }
+  .reportIntro h2 {
+    font-size: 15px;
+  }
+  .banner {
+    padding: 18px;
+  }
+  .reportRow {
+    gap: 11px 3px;
+  }
+  .banner p {
+    max-width: 250px;
+  }
+  .board .outline {
+    padding: 5px 7px;
+  }
+}
+@media print {
+  header,
+  aside,
+  .reportActions,
+  footer,
+  .shade {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  .page {
+    padding: 0;
+  }
+  .daily {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .reportBody {
+    break-inside: avoid;
+  }
+  .reportRow {
+    break-inside: avoid;
+  }
+}

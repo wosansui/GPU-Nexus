@@ -1,0 +1,21 @@
+[Unit]
+Description=GPU Nexus read-only inference dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=gpunexus
+WorkingDirectory=/opt/gpu-nexus
+Environment=NEXUS_NODES=/etc/gpu-nexus/nodes.json
+Environment=NEXUS_STATE=/var/lib/gpu-nexus
+StateDirectory=gpu-nexus
+UMask=0077
+ExecStart=/opt/gpu-nexus/.venv/bin/python -B backend/server.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
