@@ -34,4 +34,20 @@ with patch(
     response = asyncio.run(server.live(r))
     assert response["demo"] and len(response["nodes"]) == 5 and response["guardRules"]
     assert sum(len(h["gpus"]) for h in response["nodes"]) == 40
+    # A connected client must receive updated ranges even for idle nodes.
+    nodes = [{"id": key, "ports": []} for key in ("201", "202")]
+    inventory = {
+        "201": dict(example["101"], ports=[[8100, 8102]]),
+        "202": dict(example["102"], ports=[]),
+    }
+    with patch.object(server, "NODES", inventory), patch.object(
+        server.c, "snapshot", return_value=nodes
+    ):
+        assert asyncio.run(server.live(r))["nodes"][1]["ranges"] == []
+        inventory["202"]["ports"] = [[8102, 8105]]
+        updated = asyncio.run(server.live(r))["nodes"]
+        assert {h["id"]: h["ranges"] for h in updated} == {
+            "201": [[8100, 8102]],
+            "202": [[8102, 8105]],
+        }
 print("PASS inventory validation and isolated demo API")
