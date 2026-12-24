@@ -13,6 +13,10 @@ rows = [
     dict(id=k, avg24=v, avg8=v, coverage24=86400 if v is not None else 0, memory=v)
     for k, v in zip(f.NODES, [100, 85, 70, 0, None])
 ]
+assert f.sampled(0) == "0秒"
+assert f.sampled(935) == "15分钟"
+assert f.sampled(3660) == "1小时01分"
+assert "有效采样" in f.texts(at(12, 0), rows)[2]
 assert f.upcoming(at(12, 4)) == at(12, 5) and f.upcoming(at(12, 6)) == at(17, 5)
 assert f.upcoming(at(17, 6)) == at(12, 5, 24)
 for h in f.HOURS:

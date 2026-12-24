@@ -261,7 +261,7 @@ sample(){
   while read -r pid uid; do
     [[ -n $pid ]] || continue
     read -r listener engine model < <(awk 'BEGIN{RS="\0"; port="-"; engine="-"}
-      /(^|\/)(vllm|vllm-omni)$/ || /^vllm(_omni)?\.entrypoints\.openai\.api_server$/ {engine="vllm"}
+      /(^|\/)(vllm|vllm-omni)$/ || /^vllm(_omni)?\.entrypoints\.(openai\.api_server|cli\.main)$/ {engine="vllm"}
       /(^|\/)sglang$/ || /^sglang\.launch_server$/ || /(^|\/)launch_server\.py$/ ||
         /runpy\.run_module\(["\047]sglang\.launch_server["\047]/ {engine="sglang"}
       prev=="--host" {host=$0}

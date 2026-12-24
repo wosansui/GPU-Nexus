@@ -143,6 +143,10 @@ const colors = [
   "#9064dc",
   "#39a4cb",
   "#ea607c",
+  "#8e651d",
+  "#146477",
+  "#bd417c",
+  "#54642b",
 ];
 
 const time = (t) =>
@@ -327,7 +331,7 @@ function Chart({
             distance: -6,
             fontSize: 11,
             fontWeight: 600,
-            color: colors[i],
+            color: colors[i % colors.length],
           },
           labelLayout: { moveOverlap: "shiftY" },
           areaStyle:

@@ -355,7 +355,7 @@ export default function Report({ latest, get, now, onNode }) {
                               : "采样完整"
                           : (r.cards ? r.cards + " 张 GPU" : "采样时离线") +
                             " · " +
-                            (avg == null ? "暂无样本" : duration(coverage))}
+                            (coverage ? "有效采样 " + duration(coverage) : "暂无样本")}
                       </p>
                     </div>
                   </div>

@@ -32,6 +32,16 @@ assert stats(0, 86400, 30)["104"] == (70, 30)
 assert stats(30, 120, 500)["104"] == (None, 0)
 assert stats(120, 123, 500)["104"] == (20, 3)
 assert stats(0, 15, 500)["104"] == (40, 15)
+devices = {
+    key: dict(id=key, ts=start, online=True, gpus=[dict(used=1)])
+    for key in c.REPORT_IDS
+}
+first = c.summarize(start, [(start, {"104": 100})], devices)
+assert all(r["avg24"] is None and r["coverage24"] == 0 for r in first["items"])
+db.execute("CREATE TABLE reports(hour INTEGER PRIMARY KEY, data TEXT)")
+c.report = first
+c.update_report(start + 30, list(devices.values()), db)
+assert next(r for r in c.report["items"] if r["id"] == "104")["coverage24"] > 0
 ts = int(time.time())
 for a, b in [
     (ts, ts),

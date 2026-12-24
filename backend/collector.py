@@ -104,8 +104,6 @@ def summarize(now, rows, devices):
         )
         for hours in (8, 24):
             mean, duration = periods[hours][key]
-            if not duration and rows and rows[-1][0] == now:
-                mean = rows[-1][1].get(key)
             item["avg" + str(hours)] = mean
             item["coverage" + str(hours)] = duration
         stats.append(item)
@@ -116,7 +114,11 @@ def summarize(now, rows, devices):
 def update_report(now, devices, db):
     global report
     if report and report["ts"] // 3600 == now // 3600:
-        return
+        online = {h["id"] for h in devices if h["online"] and h["gpus"]}
+        if now - report["ts"] < 30 or not any(
+            r["coverage24"] < 30 and r["id"] in online for r in report["items"]
+        ):
+            return
     rows = [
         (ts, json.loads(raw)["nodes"])
         for ts, raw in db.execute(
@@ -144,7 +146,33 @@ def num(x):
     return None
 
 
-def discover(endpoints, procs, apps, gpus, bindings, declared):
+def same_proxy_sample(proxy, direct, previous):
+    """Allow one skewed scrape after an exact match on the same two sockets."""
+    if not proxy.get("signature") or not direct.get("signature"):
+        return False
+    if proxy["name"] != direct["name"] or proxy.get("engine") != direct.get("engine"):
+        return False
+    for entry in (proxy, direct):
+        prior = previous.get(entry["port"], {})
+        if not entry.get("listener") or any(
+            entry.get(k) != prior.get(k) for k in ("listener", "name", "engine")
+        ):
+            return False
+        if entry.get("observed") is None or prior.get("observed") is None:
+            return False
+        if not 0 < entry["observed"] - prior["observed"] <= 12:
+            return False
+    if previous[proxy["port"]].get("matchedPort") != direct["port"]:
+        return False
+    if abs(proxy["observed"] - direct["observed"]) > 1:
+        return False
+    a, b = proxy["signature"][1], direct["signature"][1]
+    return abs(a[-1] - b[-1]) <= 4 and (
+        all(x <= y for x, y in zip(a, b)) or all(x >= y for x, y in zip(a, b))
+    )
+
+
+def discover(endpoints, procs, apps, gpus, bindings, declared, previous=None):
     # Join GPU UUID -> PID -> closest serving ancestor -> local listening port.
     workers = collections.defaultdict(list)
     for pid, uuid, role in apps:
@@ -196,7 +224,21 @@ def discover(endpoints, procs, apps, gpus, bindings, declared):
         if workers[port] or entry.get("internal"):
             continue
         matches = signatures.get(entry["signature"], set())
-        group = next(iter(matches)) if len(matches) == 1 else (entry["name"], port)
+        group = (entry["name"], port)
+        if len(matches) == 1:
+            group = next(iter(matches))
+            entry["matchedPort"] = next(
+                e["port"] for e in groups[group]
+                if workers[e["port"]] and e["signature"] == entry["signature"]
+            )
+        elif not matches and previous:
+            # Do not renew this association without another exact match.
+            candidate = previous.get(port, {}).get("matchedPort")
+            if candidate in endpoints and workers[candidate] and same_proxy_sample(
+                entry, endpoints[candidate], previous
+            ):
+                roots = tuple(sorted({w[2] for w in workers[candidate]}))
+                group = (entry["name"], roots)
         groups.setdefault(group, []).append(entry)
     result = []
     for entries in groups.values():
@@ -444,7 +486,7 @@ def parse(key, lines, old, monitor=None):
             if queries["apps"]["state"] == "ok"
             else []
         )
-    services = discover(endpoints, procs, apps, gpus, bindings, declared)
+    services = discover(endpoints, procs, apps, gpus, bindings, declared, previous)
     gpu_ts = ts - gpu["age"] if gpu else ts
     if monitor is not None:
         if gpu and gpus and monitor.last == gpu["stamp"]:
@@ -476,6 +518,7 @@ async def collect(key):
     else:
         code = SCRIPT.replace("ALLOWED_HEX", allowed_hex).encode()
     retry = 2
+    await asyncio.sleep((REPORT_IDS.index(key) % 8) * 0.35)
     while True:
         proc = None
         try:
@@ -500,12 +543,16 @@ async def collect(key):
                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             )
             proc.stdin.write(code + b"\n")
-            await proc.stdin.drain()
+            await asyncio.wait_for(proc.stdin.drain(), 10)
             proc.stdin.close()
             monitor = Guard()
             batch = None
+            # Partial lines must not keep a stalled sampler online indefinitely.
+            deadline = time.monotonic() + 20
             while True:
-                b = await asyncio.wait_for(proc.stdout.readline(), 25)
+                b = await asyncio.wait_for(
+                    proc.stdout.readline(), deadline - time.monotonic()
+                )
                 if not b:
                     break
                 line = b.decode("utf8", "replace").strip()
@@ -513,12 +560,15 @@ async def collect(key):
                     batch = []
                 elif line == "END" and batch is not None:
                     hosts[key] = parse(key, batch, hosts[key], monitor)
+                    deadline = time.monotonic() + 18
                     batch = None
                     retry = 2
                 elif batch is not None and len(batch) < 12000:
                     batch.append(line)
-        except (OSError, ValueError, IndexError, KeyError, asyncio.TimeoutError):
-            pass
+        except (OSError, ValueError, IndexError, KeyError, asyncio.TimeoutError) as exc:
+            import logging
+
+            logging.warning("Collector %s: %s, retry in %ss", key, type(exc).__name__, retry)
         finally:
             if proc and proc.returncode is None:
                 with contextlib.suppress(ProcessLookupError):
@@ -526,7 +576,7 @@ async def collect(key):
                 await proc.wait()
         hosts[key]["status"] = "retry"
         await asyncio.sleep(retry)
-        retry = min(retry * 2, 45)
+        retry = min(retry * 2, 20)
 
 
 def snapshot():

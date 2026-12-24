@@ -88,16 +88,24 @@ def pct(n):
     return "—" if n is None else f"{n:.1f}%"
 
 
+def sampled(seconds):
+    hours, rest = divmod(int(seconds), 3600)
+    minutes = rest // 60
+    if hours:
+        return f"{hours}小时{minutes:02d}分"
+    return f"{minutes}分钟" if minutes else f"{rest}秒"
+
+
 def texts(end, rows):
     period = f"{local(end - 86400):%m/%d %H:%M} – {local(end):%m/%d %H:%M} · 北京时间"
     notes = "显存为整点单卡平均占用 · 缺失时段不按 0% 计算"
     if any(x["coverage24"] < 86400 for x in rows):
         rates = "  ".join(
-            f"{x['id']} {100 * x['coverage24'] // 86400}%"
+            f"{x['id']} {sampled(x['coverage24'])} ({100 * x['coverage24'] // 86400}%)"
             for x in rows
             if x["coverage24"] < 86400
         )
-        notes += "\n24h 采样覆盖不足  " + rates
+        notes += "\n近24h 有效采样（未满24h）  " + rates
     return "GPU 利用率日报 · GPU Nexus", period, notes
 
 

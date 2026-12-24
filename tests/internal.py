@@ -1,4 +1,21 @@
 import collector as c
+import shutil
+import subprocess
+
+
+# Exercise the sampler's actual argument parser without starting a model.
+if shutil.which("awk"):
+    parser = c.SCRIPT.split("read -r listener engine model < <(awk '", 1)[1].split(
+        "' \"/proc/$pid/cmdline\"", 1
+    )[0]
+    for module, engine in [
+        ("vllm.entrypoints.cli.main", "vllm"),
+        ("vllm.entrypoints.openai.api_server", "vllm"),
+        ("other.entrypoints.cli.main", "-"),
+    ]:
+        args = ["python", "-m", module, "serve", "demo", "--port", "9101", ""]
+        result = subprocess.check_output(["awk", parser], input="\0".join(args).encode())
+        assert result.decode().split()[:2] == ["9101", engine]
 
 
 def root(pid, card, name="same"):
@@ -104,6 +121,18 @@ for key in c.ALLOWED:
     assert merged["services"][0]["ports"] == [port, 9102] and merged["services"][0][
         "internalPorts"
     ] == [9102]
+
+    def scrape(old, stamp, requests, inode=123):
+        stats = [f"O num_requests_total {requests}" if x.startswith("O num_requests_total ") else x for x in omni]
+        public = [*proxy[:4], f"W {inode}", f"T {stamp}", *stats, "E"]
+        return c.parse(key, a + public + internal(9102, 22, omni, time=stamp), old)
+
+    exact = scrape({}, 100, 141)
+    skew = scrape(exact, 105, 142)
+    assert len(skew["services"]) == 1
+    assert len(scrape(skew, 110, 143)["services"]) == 2
+    assert len(scrape(exact, 105, 142, inode=456)["services"]) == 2
+    assert len(scrape(exact, 130, 142)["services"]) == 2
 print(
     "PASS 5 nodes, internal identity, stale workers, same-name instances, proxy, Omni globals, gaps and history"
 )
