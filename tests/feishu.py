@@ -23,6 +23,17 @@ for h in f.HOURS:
     assert len(body) < 20000 and len(json.loads(body)["sign"]) == 44
     assert "暂无采样" in body.decode() and "0.0%" in body.decode()
     assert len(payload["card"]["body"]["elements"]) == 7
+    for row, element in zip(rows, payload["card"]["body"]["elements"][1:-1]):
+        _, middle, right = element["columns"]
+        chart = middle["elements"][0]
+        value = row["avg24"]
+        if value is None:
+            assert "暂无采样" in chart["content"]
+        else:
+            spec = chart["chart_spec"]
+            assert spec["label"]["visible"] is False
+            assert spec["data"]["values"][0]["value"] == value
+        assert right["elements"][0]["content"].startswith(f"**{f.pct(value)}**")
     for mode in ["simple", "text"]:
         assert len(f.signed(f.message(at(h, 0), rows, mode), "test", at(h, 5))) < 20000
 

@@ -149,6 +149,7 @@ def bar(value):
         barWidth=14,
         bar=dict(style=dict(fill=fill, cornerRadius=6)),
         barBackground=dict(visible=True, style=dict(fill="#e6ebf3", cornerRadius=6)),
+        label=dict(visible=False),
         tooltip=dict(visible=False),
         media=[],
     )
