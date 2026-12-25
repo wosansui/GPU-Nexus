@@ -1515,3 +1515,232 @@ article code {
     display: none;
   }
 }
+
+/* Cluster scope and resource summary */
+.clusterControls,
+.clusterModes,
+.clusterTabs,
+.clusterTitle,
+.reportScope {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.clusterControls .select select {
+  max-width: 235px;
+}
+.clusterCards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(455px, 100%), 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.clusterCard.panel {
+  display: block;
+  text-align: left;
+  color: inherit;
+  padding: 19px 21px;
+  margin: 0;
+  min-width: 0;
+  width: 100%;
+  height: auto;
+  cursor: pointer;
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.clusterCard:hover,
+.clusterCard:focus-visible {
+  border-color: var(--accent);
+  box-shadow: 0 4px 14px #1d407410;
+}
+.clusterTitle {
+  font-size: 13px;
+  color: #64748b;
+  margin: 19px 0 11px;
+  line-height: 1.55;
+}
+.clusterTitle strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--accent);
+}
+.clusterTitle strong:before {
+  content: "";
+  height: 16px;
+  width: 4px;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.clusterTitle b {
+  margin-left: auto;
+  color: var(--accent);
+  font-weight: 600;
+}
+.clusterCard .clusterTitle {
+  margin: 0 0 17px;
+}
+.clusterBar {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 82px 1fr 58px;
+  gap: 12px;
+  margin: 12px 0;
+  color: #475569;
+  font-size: 13px;
+}
+.clusterBar i,
+.clusterBar em {
+  display: block;
+  border-radius: 8px;
+  height: 8px;
+  background: #edf1f7;
+}
+.clusterBar i {
+  width: 100%;
+  overflow: hidden;
+}
+.clusterBar em {
+  background: var(--accent);
+}
+.clusterBar + .clusterBar em {
+  opacity: 0.65;
+}
+.clusterBar strong {
+  text-align: right;
+  color: #13233d;
+}
+.clusterNumbers {
+  display: grid;
+  grid-template-columns: repeat(6, auto);
+  gap: 10px;
+  justify-content: space-between;
+  font-size: 12px;
+  color: #64748b;
+  border-top: 1px solid #e9edf4;
+  margin-top: 17px;
+  padding-top: 14px;
+}
+.clusterNumbers strong {
+  display: block;
+  margin-top: 4px;
+  font-size: 17px;
+  color: #13233d;
+  font-variant-numeric: tabular-nums;
+}
+.clusterNode {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.clusterNode small {
+  font-size: 11px;
+  background: #f4f6fb;
+  padding: 2px 5px;
+  border-radius: 5px;
+  font-weight: 600;
+}
+.clusterModes,
+.clusterTabs,
+.reportScope {
+  margin: 0 0 16px;
+}
+.clusterModes {
+  justify-content: space-between;
+}
+.reportScope {
+  justify-content: flex-end;
+  max-width: 1280px;
+  margin: 0 auto;
+  width: 100%;
+}
+.clusterTabs button {
+  border: 1px solid #dae3ef;
+  background: white;
+  padding: 8px 12px;
+  color: var(--accent);
+  border-radius: 8px;
+}
+.clusterTabs button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.stats.clusterPorts {
+  grid-template-columns: repeat(auto-fit, minmax(min(216px, 100%), 1fr));
+}
+.clusterHint {
+  font-size: 13px;
+  color: #64748b;
+}
+.reportGroup {
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid #e6ecf5;
+}
+.headline,
+.headingTools {
+  flex-wrap: wrap;
+}
+@media (max-width: 760px) {
+  .clusterControls {
+    gap: 7px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+    grid-column: 1/-1;
+  }
+  .clusterControls .select {
+    min-width: 0;
+    max-width: 100%;
+    justify-self: stretch;
+  }
+  .clusterControls .select select {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 12px;
+  }
+  .clusterNumbers {
+    grid-template-columns: repeat(3, 1fr);
+    row-gap: 14px;
+  }
+  .clusterCards {
+    gap: 10px;
+  }
+  .clusterCard.panel {
+    padding: 16px;
+  }
+  .clusterTitle {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .clusterTitle b {
+    margin-left: 0;
+  }
+  .stats.clusterPorts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .reportScope {
+    display: block;
+  }
+  .clusterModes .range button {
+    min-width: 0;
+  }
+}
+@media (max-width: 375px) {
+  .stats.clusterPorts {
+    grid-template-columns: 1fr;
+  }
+}
+@media print {
+  .reportScope {
+    display: none;
+  }
+  .reportGroup {
+    break-after: avoid;
+  }
+}

@@ -7,6 +7,7 @@ CST = dt.timezone(dt.timedelta(hours=8))
 HOURS = (12, 17)
 from settings import NODES, STATE as HOME
 
+CLUSTERS = {k: v.get("cluster", "未分类") for k, v in NODES.items()}
 CONFIG = HOME / "feishu.json"
 DB = HOME / "history.db"
 STATE = HOME / "feishu-status.json"
@@ -164,36 +165,63 @@ def bar(value):
     return dict(tag="chart", chart_spec=spec, height="32px", preview=False)
 
 
+def cluster_rows(rows):
+    grouped = {CLUSTERS.get(key, "未分类"): [] for key in NODES}
+    for row in rows:
+        grouped.setdefault(CLUSTERS.get(row["id"], "未分类"), []).append(row)
+    return [(name, sorted(group, key=lambda x: (x["avg24"] is None,
+             -(x["avg24"] or 0), x["id"]))) for name, group in grouped.items() if group]
+
+
+def summary(rows):
+    cards = 0
+    seconds = 0
+    total = 0
+    for row in rows:
+        count = NODES[row["id"]]["gpus"]
+        cards += count
+        if row["avg24"] is not None:
+            weight = count * row["coverage24"]
+            seconds += weight
+            total += row["avg24"] * weight
+    avg = pct(total / seconds if seconds else None)
+    return f"{len(rows)} 台 · {cards} 卡 · 均值 {avg}"
+
+
 def message(end, rows, mode="card"):
     title, period, notes = texts(end, rows)
-    intro = f"{len(NODES)} 台服务器 · 按 24h 均值降序"
+    groups = cluster_rows(rows)
+    intro = f"{len(groups)} 个集群 · " + summary(rows)
     elements = []
     lines = [title, period, intro]
-    for r in rows:
-        v = r["avg24"]
-        mem = "—" if r["memory"] is None else f"{r['memory']:.1f} GiB"
-        name = r["id"]
-        lines.append(f"{name}   24h {pct(v)}   8h {pct(r['avg8'])}   显存 {mem}")
-        left = md(f"**{name}**\n<font color='grey'>{NODES[name]['gpus']} 张 GPU</font>")
-        right = md(
-            f"**{pct(v)}**\n<font color='grey'>8h {pct(r['avg8'])} · {mem}</font>",
-            "right",
-        )
-        elements.append(
-            dict(
-                tag="column_set",
-                flex_mode="none",
-                horizontal_spacing="small",
-                columns=[column(2, left), column(5, bar(v)), column(4, right)],
+    for index, (label, group) in enumerate(groups):
+        section = label + "  " + summary(group)
+        lines.append(section)
+        color = ("blue", "purple", "green")[index % 3]
+        elements.append(md(f"<font color='{color}'>**{label}**</font>  " + summary(group)))
+        for r in group:
+            v = r["avg24"]
+            mem = "—" if r["memory"] is None else f"{r['memory']:.1f} GiB"
+            name = r["id"]
+            lines.append(f"{name}   24h {pct(v)}   8h {pct(r['avg8'])}   显存 {mem}")
+            left = md(f"**{name}**\n<font color='grey'>{NODES[name]['gpus']} 张 GPU</font>")
+            right = md(
+                f"**{pct(v)}**\n<font color='grey'>8h {pct(r['avg8'])} · {mem}</font>",
+                "right",
             )
-        )
+            elements.append(
+                dict(
+                    tag="column_set",
+                    flex_mode="none",
+                    horizontal_spacing="small",
+                    columns=[column(2, left), column(5, bar(v)), column(4, right)],
+                )
+            )
     if mode == "text":
         return dict(msg_type="text", content=dict(text="\n".join(lines + [notes])))
     plain = lambda x: dict(tag="plain_text", content=x)
     header = dict(template="blue", title=plain(title), subtitle=plain(period))
-    intro = md(
-        f"**24 小时平均利用率**  <font color='grey'>{len(NODES)} 台 · 橙色 ≥ 85%</font>"
-    )
+    intro = md("**24 小时平均利用率**  " + intro + " · 橙色 ≥ 85%")
     bottom = md("<font color='grey'>" + notes + "</font>", size="notation")
     if mode == "simple":
         return dict(

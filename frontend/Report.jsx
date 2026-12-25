@@ -77,7 +77,7 @@ function validation([start, end], now) {
   if (end > now + day) return "结束时间最多可选到未来 24 小时。";
   return "";
 }
-export default function Report({ latest, get, now, onNode }) {
+export default function Report({ groups, latest, get, now, onNode }) {
   const [list, setList] = useState([]),
     [sel, pick] = useState(0);
   const [range, setRange] = useState(initial);
@@ -145,7 +145,41 @@ export default function Report({ latest, get, now, onNode }) {
   }
   const past = list.filter((r) => r.ts < (latest?.ts || 0));
   const item = range ? result : past.find((r) => r.ts === sel) || latest;
-  const { items = [], ts, next } = item || {};
+  const { items: raw = [], ts, next } = item || {};
+  const value = (r) => (range ? r.avg : r.avg24);
+  const sections = groups.map((g) => ({
+    ...g,
+    rows: raw
+      .filter((r) => g.members.some((n) => n.id === r.id))
+      .sort((a, b) => (value(b) ?? -1) - (value(a) ?? -1)),
+  }));
+  const items = sections.flatMap((g) => g.rows);
+  const summary = (parts) => {
+    let total = 0,
+      seconds = 0,
+      cards = 0,
+      hosts = 0;
+    for (const part of parts)
+      for (const n of part.members) {
+        const r = part.rows.find((v) => v.id === n.id),
+          count = n.expected ?? 8;
+        cards += count;
+        hosts++;
+        if (!r || value(r) == null) continue;
+        const weight = count * (range ? r.coverage : r.coverage24);
+        total += weight * value(r);
+        seconds += weight;
+      }
+    return (
+      hosts +
+      " 台 · " +
+      cards +
+      " 卡 · 均值 " +
+      display(seconds ? total / seconds : null) +
+      " · 覆盖 " +
+      display(windowSec && cards ? (100 * seconds) / (cards * windowSec) : null)
+    );
+  };
   const pending = range && result && result.through < result.end;
   const windowSec = range && result ? result.through - result.start : day;
   const partial = items.some((row) =>
@@ -300,12 +334,9 @@ export default function Report({ latest, get, now, onNode }) {
               <span className="cpubox">
                 <Cpu size={18} />
               </span>
-              <h2>GPU 集群</h2>
+              <h2>{groups.length > 1 ? "全部集群" : groups[0]?.name}</h2>
               <span>
-                {items.length} 台服务器 ·{" "}
-                {range
-                  ? "区间长度 " + duration(range[1] - range[0])
-                  : "柱值为近 24 小时均值"}
+                {summary(sections)} · {range ? "区间平均" : "近 24 小时"}
               </span>
             </div>
             <span>
@@ -327,62 +358,82 @@ export default function Report({ latest, get, now, onNode }) {
               <span>{range ? "采样覆盖率" : "近 8 小时"}</span>
               <span>{range ? "有效时长" : "单卡平均显存"}</span>
             </div>
-            {items.map((r, i) => {
-              const avg = range ? r.avg : r.avg24,
-                coverage = range ? r.coverage : r.coverage24;
-              const ratio = windowSec
-                ? Math.min(100, (coverage / windowSec) * 100)
-                : 0;
-              return (
-                <button
-                  className="reportGrid reportRow"
-                  key={r.id}
-                  onClick={() => onNode(r.id)}
-                  title={
-                    "查看 " + r.id + " 实时 GPU · 有效采样 " + coverage + " 秒"
-                  }
+            {sections.map((part) => (
+              <React.Fragment key={part.name}>
+                <div
+                  className="clusterTitle reportGroup"
+                  style={{ "--accent": part.color }}
                 >
-                  <div className="serverName">
-                    <span className="pos">{i + 1}</span>
-                    <div>
-                      <b>节点 {r.id}</b>
-                      <p>
+                  <strong>{part.name}</strong>
+                  <span>{summary([part])}</span>
+                </div>
+                {!part.rows.length && (
+                  <div className="empty">该时段暂无采样</div>
+                )}
+                {part.rows.map((r, i) => {
+                  const avg = range ? r.avg : r.avg24,
+                    coverage = range ? r.coverage : r.coverage24;
+                  const ratio = windowSec
+                    ? Math.min(100, (coverage / windowSec) * 100)
+                    : 0;
+                  return (
+                    <button
+                      className="reportGrid reportRow"
+                      key={r.id}
+                      onClick={() => onNode(r.id)}
+                      title={
+                        "查看 " +
+                        r.id +
+                        " 实时 GPU · 有效采样 " +
+                        coverage +
+                        " 秒"
+                      }
+                    >
+                      <div className="serverName">
+                        <span className="pos">{i + 1}</span>
+                        <div>
+                          <b>节点 {r.id}</b>
+                          <p>
+                            {range
+                              ? !coverage
+                                ? "暂无样本"
+                                : coverage < windowSec
+                                  ? "部分时段缺少采样"
+                                  : "采样完整"
+                              : (r.cards ? r.cards + " 张 GPU" : "采样时离线") +
+                                " · " +
+                                (coverage
+                                  ? "有效采样 " + duration(coverage)
+                                  : "暂无样本")}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="barValue">
+                        <div className="track">
+                          <div
+                            className={avg >= 85 ? "fill high" : "fill"}
+                            style={{ width: (avg || 0) + "%" }}
+                          />
+                        </div>
+                        <strong>{display(avg)}</strong>
+                      </div>
+                      <div className="period">
+                        <small>{range ? "覆盖率" : "近 8 小时"}</small>
+                        {range ? display(ratio) : display(r.avg8)}
+                      </div>
+                      <div className="period">
+                        <small>{range ? "有效时长" : "单卡显存"}</small>
                         {range
-                          ? !coverage
-                            ? "暂无样本"
-                            : coverage < windowSec
-                              ? "部分时段缺少采样"
-                              : "采样完整"
-                          : (r.cards ? r.cards + " 张 GPU" : "采样时离线") +
-                            " · " +
-                            (coverage ? "有效采样 " + duration(coverage) : "暂无样本")}
-                      </p>
-                    </div>
-                  </div>
-                  <div className="barValue">
-                    <div className="track">
-                      <div
-                        className={avg >= 85 ? "fill high" : "fill"}
-                        style={{ width: (avg || 0) + "%" }}
-                      />
-                    </div>
-                    <strong>{display(avg)}</strong>
-                  </div>
-                  <div className="period">
-                    <small>{range ? "覆盖率" : "近 8 小时"}</small>
-                    {range ? display(ratio) : display(r.avg8)}
-                  </div>
-                  <div className="period">
-                    <small>{range ? "有效时长" : "单卡显存"}</small>
-                    {range
-                      ? duration(coverage)
-                      : r.memory != null
-                        ? r.memory.toFixed(1) + " GiB"
-                        : "—"}
-                  </div>
-                </button>
-              );
-            })}
+                          ? duration(coverage)
+                          : r.memory != null
+                            ? r.memory.toFixed(1) + " GiB"
+                            : "—"}
+                      </div>
+                    </button>
+                  );
+                })}
+              </React.Fragment>
+            ))}
             <div className="reportKey">
               <span>
                 <i />
@@ -392,7 +443,7 @@ export default function Report({ latest, get, now, onNode }) {
                 <i />
                 85% 及以上
               </span>
-              <span>按{range ? "区间" : "近 24 小时"}均值降序排列</span>
+              <span>组内按{range ? "区间" : "近 24 小时"}均值降序排列</span>
             </div>
           </section>
           <div className="reportNotes">

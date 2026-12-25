@@ -308,7 +308,8 @@ function Chart({
           },
           splitLine: { lineStyle: { color: "#e6edf5", type: "solid" } },
         },
-        series: series.map(([name, fn], i) => ({
+        series: series.map(([name, fn, tint], i) => ({
+          ...(tint ? { color: tint } : {}),
           name,
           type: "line",
           data: data.map((r) => [r.ts * 1000, r.gap ? null : (fn(r) ?? null)]),
@@ -317,7 +318,7 @@ function Chart({
           smoothMonotone: "x",
           lineStyle: {
             width: primary ? 2.2 : 1.9,
-            type: primary && i ? "dashed" : "solid",
+            type: name === "综合均值" || (primary && i) ? "dashed" : "solid",
           },
           endLabel: {
             show:
@@ -531,7 +532,213 @@ function Heat({ nodes, metric, change, open }) {
     </Panel>
   );
 }
+const capacity = (n) => n.expected ?? 8;
+const countCards = (ns) => ns.reduce((a, n) => a + capacity(n), 0);
+const clusterColors = [
+  "#2563eb",
+  "#7c3aed",
+  "#098477",
+  "#ad5a15",
+  "#b03f7f",
+  "#416887",
+];
+function groupNodes(ns) {
+  const groups = [];
+  for (const n of ns) {
+    let item = groups.find((x) => x.name === n.cluster);
+    if (!item) {
+      item = { name: n.cluster, color: n.tint, members: [] };
+      groups.push(item);
+    }
+    item.members.push(n);
+  }
+  return groups;
+}
+function ClusterTitle({ item, children }) {
+  return (
+    <div className="clusterTitle" style={{ "--accent": item.color }}>
+      <strong>{item.name}</strong>
+      <span>
+        {item.members.length} 台 · {countCards(item.members)} 卡
+      </span>
+      {children}
+    </div>
+  );
+}
+function ClusterCards({ groups, select }) {
+  return (
+    <div className="clusterCards">
+      {groups.map((item) => {
+        const ns = item.members,
+          live = ns.filter((n) => n.online),
+          gpu = live.flatMap((n) => n.gpus);
+        const services = live
+          .flatMap((n) => n.services)
+          .filter((s) => s.active);
+        const measured = gpu.filter((g) => g.util != null);
+        const util = measured.length
+          ? sum(measured, (g) => g.util) / measured.length
+          : null;
+        const mem = gpu.filter((g) => g.total > 0 && g.used != null);
+        const used = mem.length
+          ? (100 * sum(mem, (g) => g.used)) / sum(mem, (g) => g.total)
+          : null;
+        const idle = live
+          .filter((n) => n.queries?.apps?.state === "ok")
+          .flatMap((n) => n.gpus)
+          .filter(
+            (g) =>
+              g.util === 0 && !g.pids.length && g.used != null && g.used < 1024,
+          ).length;
+        const total = (k) => {
+          const v = services.filter((s) => s.source && s.metrics[k] != null);
+          return v.length ? sum(v, (s) => s.metrics[k]) : null;
+        };
+        return (
+          <button
+            key={item.name}
+            className="panel clusterCard"
+            style={{ "--accent": item.color }}
+            onClick={() => select(item.name)}
+          >
+            <ClusterTitle item={item}>
+              <b>
+                {live.length}/{ns.length} 在线 ↗
+              </b>
+            </ClusterTitle>
+            {[
+              ["GPU 利用率", util],
+              ["显存占用", used],
+            ].map(([title, value]) => (
+              <div key={title} className="clusterBar">
+                <span>{title}</span>
+                <i>
+                  <em style={{ width: Math.min(100, value || 0) + "%" }} />
+                </i>
+                <strong>{value == null ? "—" : fmt(value, 1) + "%"}</strong>
+              </div>
+            ))}
+            <div className="clusterNumbers">
+              {[
+                ["在线模型", services.length],
+                ["运行中", fmt(total("num_running_reqs"))],
+                ["排队", fmt(total("num_queue_reqs"))],
+                ["输出 tok/s", fmt(total("gen_throughput"))],
+                ["空闲卡", idle],
+                ["告警", issues(ns).length],
+              ].map(([a, b]) => (
+                <span
+                  key={a}
+                  title={
+                    a === "空闲卡"
+                      ? "进程采样正常、无计算进程、利用率为零且显存占用低于 1 GiB"
+                      : a
+                  }
+                >
+                  {a}
+                  <strong>{b}</strong>
+                </span>
+              ))}
+            </div>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+function Compare({ groups, nodes, hist, timerange, mode, setMode }) {
+  const grouped =
+    mode === 0 ? groups : nodes.map((n) => ({ name: n.id, members: [n] }));
+  const list =
+    mode === 2
+      ? Array.from(
+          new Set(
+            hist.flatMap((r) =>
+              nodes.flatMap((n) => Object.values(r.names?.[n.id] || {})),
+            ),
+          ),
+        ).map((name) => ({ name, members: nodes }))
+      : grouped;
+  const metric = (row, g, k) => {
+    let total = 0,
+      weight = 0;
+    for (const n of g.members) {
+      if (k === -1) {
+        const v = row.nodes[n.id];
+        if (v != null) {
+          total += v * capacity(n);
+          weight += capacity(n);
+        }
+      } else {
+        const values = Object.entries(row.services?.[n.id] || {}).filter(
+          ([p, m]) =>
+            m[k] != null && (mode !== 2 || row.names?.[n.id]?.[p] === g.name),
+        );
+        if (values.length) {
+          total += sum(values, ([, m]) => m[k]);
+          weight += capacity(n);
+        }
+      }
+    }
+    return weight ? (k === -1 ? total / weight : total) : null;
+  };
+  const graph = (label, k, perCard = false) => {
+    const lines =
+      k === -1 && mode === 0 && groups.length > 1
+        ? [...list, { name: "综合均值", members: nodes, color: "#8492a6" }]
+        : list;
+    return (
+      <Panel title={label}>
+        <Chart
+          rows={hist}
+          legend
+          unit={k === -1 ? "%" : ""}
+          series={lines.map((g) => [
+            g.name,
+            (r) => {
+              const v = metric(r, g, k);
+              if (!perCard || v == null) return v;
+              const count = countCards(
+                g.members.filter((n) => r.nodes[n.id] != null),
+              );
+              return count ? v / count : null;
+            },
+            g.color,
+          ])}
+        />
+      </Panel>
+    );
+  };
+  return (
+    <>
+      <div className="clusterModes">
+        <Range
+          items={["集群对比", "节点对比", "模型对比"]}
+          sel={mode}
+          set={setMode}
+        />
+        {timerange}
+      </div>
+      <div className="pair">
+        {mode !== 2 && graph("GPU 利用率", -1)}
+        {graph("输出吞吐 · tok/s", 0)}
+        {mode !== 2 && graph("单卡输出 · tok/s", 0, true)}
+        {graph("运行中请求", 1)}
+        {graph("排队请求", 2)}
+      </div>
+      <p className="clusterHint">
+        {mode === 2
+          ? "同名模型按所选节点汇总。"
+          : "单卡输出按有 GPU 采样的节点卡数折算。"}{" "}
+        请求和吞吐仅统计已接入指标的服务，缺失数据留空。
+      </p>
+    </>
+  );
+}
+
 function App() {
+  const [cluster, setCluster] = useS(""),
+    [compare, setCompare] = useS(0);
   const [page, go] = useS(
       () =>
         ({ report: 7, ports: 3, alerts: 6, models: 2, gpu: 1 })[
@@ -700,9 +907,76 @@ function App() {
         {failure ? "当前无法连接采集端，正在重试…" : "正在同步集群状态…"}
       </main>
     );
-  const all = data.nodes,
-    nodes = all.filter((n) => filter === "all" || n.id === filter),
-    online = nodes.filter((n) => n.online),
+  const labels = [...new Set(data.nodes.map((n) => n.cluster || "未分类"))];
+  const inventory = data.nodes.map((n) => ({
+    ...n,
+    cluster: n.cluster || "未分类",
+    tint: clusterColors[
+      labels.indexOf(n.cluster || "未分类") % clusterColors.length
+    ],
+  }));
+  const selected = labels.includes(cluster) ? cluster : "";
+  const all = inventory.filter((n) => !selected || n.cluster === selected);
+  const current = all.some((n) => n.id === filter) ? filter : "all";
+  const nodes = all.filter((n) => current === "all" || n.id === current);
+  const groups = groupNodes(nodes);
+  const selectCluster = (value) => {
+    setCluster(value);
+    choose("all");
+    search("");
+    open(null);
+    setIssues(false);
+  };
+  const badge = (id) => {
+    const n = inventory.find((v) => v.id === id);
+    return (
+      <span className="clusterNode">
+        <small style={{ color: n?.tint }}>{n?.cluster}</small>
+        {id}
+      </span>
+    );
+  };
+  const controls = (
+    <div className="clusterControls">
+      <label className="select">
+        <Layers3 size={15} />
+        <select
+          aria-label="选择集群"
+          value={selected}
+          onChange={(e) => selectCluster(e.target.value)}
+        >
+          <option value="">全部集群</option>
+          {groupNodes(inventory).map((g) => (
+            <option key={g.name} value={g.name}>
+              {g.name} · {g.members.length} 台 / {countCards(g.members)} 卡
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={14} />
+      </label>
+      <label className="select">
+        <Server size={15} />
+        <select
+          aria-label="选择节点"
+          value={current}
+          onChange={(e) => {
+            choose(e.target.value);
+            search("");
+            open(null);
+          }}
+        >
+          <option value="all">全部节点</option>
+          {all.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.id}
+            </option>
+          ))}
+        </select>
+        <ChevronDown size={14} />
+      </label>
+    </div>
+  );
+  const online = nodes.filter((n) => n.online),
     cards = online.flatMap((n) => n.gpus.map((g) => ({ ...g, node: n.id }))),
     services = nodes.flatMap((n) =>
       n.services.map((s) => ({
@@ -723,8 +997,7 @@ function App() {
         (!onlyIssues || !s.active || !s.source || !s.online || !s.verified) &&
         matches([s.name, s.id, engineName(s), ...s.ports].join(" ")),
     );
-  const globalAlerts = issues(all),
-    alerts = filter === "all" ? globalAlerts : issues(nodes);
+  const alerts = issues(nodes);
   const filterPort = (p) => matches([p.port, p.id, p.s?.name].join(" "));
   const monitored = nodes.filter(portEnabled),
     gpuOnly = nodes.filter((n) => !portEnabled(n));
@@ -809,7 +1082,7 @@ function App() {
             <b>{nameOf(s)}</b>
             {s.engine && <span className="tag">{engineName(s)}</span>}
           </span>,
-          <span className="hostid">{s.id}</span>,
+          badge(s.id),
           s.online && s.verified ? (
             <span className="tag">{group(s)}</span>
           ) : (
@@ -851,7 +1124,7 @@ function App() {
     </Panel>
   );
   const util = avg(cards.map((g) => g.util).filter((x) => x != null));
-  const nodeStats = all
+  const nodeStats = nodes
     .map((node, index) => ({
       node,
       index,
@@ -1086,16 +1359,13 @@ function App() {
                 aria-current={page === i ? "page" : undefined}
                 title={a}
                 onClick={() => {
-                  if (i === 6) choose("all");
                   route(i);
                 }}
                 className={page === i ? "active" : ""}
               >
                 <I size={18} />
                 <span>{a}</span>
-                {i === 6 && globalAlerts.length > 0 && (
-                  <b>{globalAlerts.length}</b>
-                )}
+                {i === 6 && alerts.length > 0 && <b>{alerts.length}</b>}
               </button>
             </React.Fragment>
           );
@@ -1185,6 +1455,7 @@ function App() {
           </div>
         </header>
         <div className="page">
+          {page === 7 && <div className="reportScope">{controls}</div>}
           {failure && (
             <div className="notice">
               连接中断 · 以下是 {time(data.now)} 的缓存，正在重新连接
@@ -1192,15 +1463,15 @@ function App() {
           )}
           {!failure && page !== 6 && (
             <Banner
-              alerts={globalAlerts}
+              alerts={alerts}
               go={() => {
-                choose("all");
                 route(6);
               }}
             />
           )}
           {page === 7 ? (
             <Report
+              groups={groups}
               latest={data.report}
               now={data.now}
               get={get}
@@ -1231,22 +1502,7 @@ function App() {
               </div>
               <div className="actions headingTools">
                 {page === 0 && searchBox}
-                <label className="select">
-                  <Server size={15} />
-                  <select
-                    aria-label="选择节点"
-                    value={filter}
-                    onChange={(e) => choose(e.target.value)}
-                  >
-                    <option value="all">全部节点</option>
-                    {all.map((n) => (
-                      <option key={n.id} value={n.id}>
-                        {n.id}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown size={14} />
-                </label>
+                {controls}
                 {page === 0 && timerange}
               </div>
             </div>
@@ -1279,6 +1535,7 @@ function App() {
           {page === 0 && (
             <>
               {overview}
+              <ClusterCards groups={groups} select={selectCluster} />
               <div className="pair wide">
                 {monitored.length ? trend : heat}
                 {board}
@@ -1288,7 +1545,13 @@ function App() {
           )}
           {page === 1 && (
             <>
-              {heat}
+              {" "}
+              {groups.map((item) => (
+                <React.Fragment key={item.name}>
+                  <ClusterTitle item={item} />
+                  <Heat nodes={item.members} {...{ metric, change, open }} />
+                </React.Fragment>
+              ))}{" "}
               <Panel title={"GPU 资源 · " + cards.length} tools={input}>
                 <Table
                   cols={[
@@ -1318,7 +1581,7 @@ function App() {
                       ),
                     )
                     .map((g) => [
-                      g.node,
+                      badge(g.node),
                       <button
                         className="link"
                         onClick={() => open({ id: g.node, gpu: g.id })}
@@ -1372,72 +1635,92 @@ function App() {
                 />
                 {input}
               </div>
-              {pt === 0 && (
-                <div
-                  className={
-                    monitored.length === 5 ? "stats fivePorts" : "stats"
-                  }
-                >
-                  {monitored.map((n) => {
-                    const set = listed.filter((p) => p.id === n.id),
-                      busy = set.filter((p) => p.socket).length;
-                    return (
-                      <section className="panel kpi portsummary" key={n.id}>
-                        <div className="spread">
-                          <b>{n.id}</b>
-                          <Status ok={n.online}>
-                            {n.online
-                              ? busy + " / " + set.length + " 监听中"
-                              : "离线"}
-                          </Status>
-                        </div>
-                        <h3 style={{ margin: "8px 0 3px" }}>
-                          {n.ranges
-                            ?.map(([lo, hi]) =>
-                              lo === hi ? lo : lo + "–" + hi,
-                            )
-                            .join("、") ||
-                            set.map((p) => p.port).join("、") ||
-                            "暂无入口"}
-                        </h3>
-                        <p>
-                          {!n.ranges
-                            ? "仅列已知入口，范围待确认"
-                            : n.online
-                              ? set.length - busy + " 个空闲"
-                              : "监听状态未知"}
-                        </p>
-                        <div className="rail">
-                          {set.map((p) => (
-                            <button
-                              key={p.port}
-                              type="button"
-                              onClick={() =>
-                                search(
-                                  q === String(p.port) ? "" : String(p.port),
-                                )
-                              }
-                              aria-pressed={q === String(p.port)}
-                              className={p.online && p.socket ? "lit" : ""}
-                              title={
-                                p.port +
-                                " · " +
-                                (!p.online
-                                  ? "节点离线"
-                                  : p.socket
-                                    ? "监听中"
-                                    : "空闲")
-                              }
-                              aria-label={"筛选端口 " + p.port}
-                            />
-                          ))}
-                        </div>
-                      </section>
-                    );
-                  })}
-                </div>
-              )}
-
+              {pt === 0 &&
+                groups.map((item) => {
+                  const targets = item.members.filter(portEnabled),
+                    ports = targets.flatMap(businessPorts);
+                  if (!targets.length) return null;
+                  const busy = ports.filter((p) => p.online && p.socket).length,
+                    free = ports.filter((p) => p.online && !p.socket).length;
+                  return (
+                    <React.Fragment key={item.name}>
+                      <ClusterTitle item={item}>
+                        <b>
+                          {ports.length} 个端口 · {busy} 监听 · {free} 空闲
+                          {ports.length > busy + free
+                            ? " · " + (ports.length - busy - free) + " 未知"
+                            : ""}
+                        </b>
+                      </ClusterTitle>
+                      <div className="stats clusterPorts">
+                        {targets.map((n) => {
+                          const set = listed.filter((p) => p.id === n.id),
+                            busy = set.filter((p) => p.socket).length;
+                          return (
+                            <section
+                              className="panel kpi portsummary"
+                              key={n.id}
+                            >
+                              <div className="spread">
+                                <b>{n.id}</b>
+                                <Status ok={n.online}>
+                                  {n.online
+                                    ? busy + " / " + set.length + " 监听中"
+                                    : "离线"}
+                                </Status>
+                              </div>
+                              <h3 style={{ margin: "8px 0 3px" }}>
+                                {n.ranges
+                                  ?.map(([lo, hi]) =>
+                                    lo === hi ? lo : lo + "–" + hi,
+                                  )
+                                  .join("、") ||
+                                  set.map((p) => p.port).join("、") ||
+                                  "暂无入口"}
+                              </h3>
+                              <p>
+                                {!n.ranges
+                                  ? "仅列已知入口，范围待确认"
+                                  : n.online
+                                    ? set.length - busy + " 个空闲"
+                                    : "监听状态未知"}
+                              </p>
+                              <div className="rail">
+                                {set.map((p) => (
+                                  <button
+                                    key={p.port}
+                                    type="button"
+                                    onClick={() =>
+                                      search(
+                                        q === String(p.port)
+                                          ? ""
+                                          : String(p.port),
+                                      )
+                                    }
+                                    aria-pressed={q === String(p.port)}
+                                    className={
+                                      p.online && p.socket ? "lit" : ""
+                                    }
+                                    title={
+                                      p.port +
+                                      " · " +
+                                      (!p.online
+                                        ? "节点离线"
+                                        : p.socket
+                                          ? "监听中"
+                                          : "空闲")
+                                    }
+                                    aria-label={"筛选端口 " + p.port}
+                                  />
+                                ))}
+                              </div>
+                            </section>
+                          );
+                        })}
+                      </div>
+                    </React.Fragment>
+                  );
+                })}
               <Panel
                 extra="business"
                 title={
@@ -1457,7 +1740,7 @@ function App() {
                     "监控指标",
                   ]}
                   rows={modelPorts.map((p) => [
-                    p.id,
+                    badge(p.id),
                     <b className="mint">{p.port}</b>,
                     p.s ? (
                       <button
@@ -1526,7 +1809,7 @@ function App() {
                     return [
                       nameOf(s),
                       engineName(s),
-                      s.id,
+                      badge(s.id),
                       fmt(m.gen_throughput, 1),
                       fmt(m.num_running_reqs),
                       fmt(m.num_queue_reqs),
@@ -1543,28 +1826,40 @@ function App() {
             </>
           )}
           {page === 5 && (
-            <>
-              <div className="pair">
-                <Panel title="GPU 利用率" tools={timerange}>
-                  <Chart
-                    unit="%"
-                    rows={hist}
-                    legend
-                    series={nodes.map((n) => [n.id, (r) => r.nodes[n.id]])}
-                  />
-                </Panel>
-                {perf("输出吞吐 · tok/s", 0)}
-                {perf("运行中请求", 1)}
-                {perf("排队请求", 2)}
-              </div>
-            </>
+            <Compare
+              groups={groups}
+              hist={hist}
+              nodes={nodes}
+              mode={compare}
+              setMode={setCompare}
+              timerange={timerange}
+            />
           )}
           {page === 6 && (
-            <Alerts {...{ nodes, alerts, open }} rules={data.guardRules} />
+            <>
+              <div className="clusterTabs">
+                {groupNodes(inventory).map((item) => (
+                  <button
+                    key={item.name}
+                    style={{ "--accent": item.color }}
+                    aria-pressed={selected === item.name}
+                    onClick={() =>
+                      selectCluster(selected === item.name ? "" : item.name)
+                    }
+                  >
+                    {item.name} · {issues(item.members).length}
+                  </button>
+                ))}
+              </div>
+              <Alerts
+                {...{ nodes, alerts, open, badge }}
+                rules={data.guardRules}
+              />
+            </>
           )}
           <footer>
-            GPU NEXUS　·　
-            {data.demo ? "模拟数据" : data.admin ? "本机看板" : "团队只读"}　·　
+            GPU NEXUS　·
+            {data.demo ? "模拟数据" : data.admin ? "本机看板" : "团队只读"}　·
             {online.length
               ? "最近采样 " + time(Math.max(...online.map((n) => n.ts)))
               : "等待节点"}
@@ -1632,7 +1927,7 @@ function App() {
               n && (
                 <>
                   <p>
-                    GPU 节点 {n.id}　·　
+                    GPU 节点 {n.id}　·
                     {n.online ? time(n.ts) : "离线 · 最后采样 " + time(n.ts)}
                   </p>
                   {g && (

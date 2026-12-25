@@ -24,6 +24,9 @@ def validate(nodes):
             raise ValueError("Expected a GPU count between 1 and 128")
         if type(spec.get("fixed_probe", False)) is not bool:
             raise ValueError("fixed_probe must be a boolean")
+        cluster = spec.get("cluster", "未分类")
+        if not isinstance(cluster, str) or not re.fullmatch(r"[\w -]{1,32}", cluster) or not cluster.strip():
+            raise ValueError("Invalid cluster name")
         ranges = spec.get("ports")
         if not isinstance(ranges, list) or len(ranges) > 32:
             raise ValueError("Use a list of explicit port ranges")
@@ -38,7 +41,7 @@ def validate(nodes):
 NODES = validate(
     {
         str(101 + i): dict(
-            ssh=f"demo-{i}", gpus=8, ports=[[8100 + i * 100, 8105 + i * 100]]
+            ssh=f"demo-{i}", cluster="计算集群 A" if i < 3 else "计算集群 B", gpus=8, ports=[[8100 + i * 100, 8105 + i * 100]]
         )
         for i in range(5)
     }

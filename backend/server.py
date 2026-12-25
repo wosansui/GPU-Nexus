@@ -99,7 +99,7 @@ async def live(r: Request):
     return dict(
         now=int(time.time()),
         nodes=[
-            dict(h, ranges=NODES[h["id"]]["ports"], expected=NODES[h["id"]]["gpus"])
+            dict(h, cluster=NODES[h["id"]].get("cluster", "未分类"), ranges=NODES[h["id"]]["ports"], expected=NODES[h["id"]]["gpus"])
             for h in c.snapshot()
         ],
         point=c.recent[-1] if c.recent else None,

@@ -168,7 +168,7 @@ function Rules({ rules: r }) {
     </section>
   );
 }
-export default function Alerts({ nodes, alerts, rules, open }) {
+export default function Alerts({badge, nodes, alerts, rules, open }) {
   const expected = nodes.reduce((a, n) => a + n.expected, 0);
   const slots = Array.from(
     {
@@ -244,7 +244,7 @@ export default function Alerts({ nodes, alerts, rules, open }) {
             <div className="guardrow" key={id + "-" + g?.id}>
               <b className={"risk-" + tone}>{names[tone]}</b>
               <strong>
-                {id}
+                {badge(id)}
                 {g && " / GPU " + g.id}
               </strong>
               <div>

@@ -26,8 +26,13 @@ for h in f.HOURS:
     body = f.signed(payload, "dummy", at(h, 5))
     assert len(body) < 20000 and len(json.loads(body)["sign"]) == 44
     assert "暂无采样" in body.decode() and "0.0%" in body.decode()
-    assert len(payload["card"]["body"]["elements"]) == 7
-    for row, element in zip(rows, payload["card"]["body"]["elements"][1:-1]):
+    elements = payload["card"]["body"]["elements"]
+    assert len(elements) == 9 and len(f.cluster_rows(rows)) == 2
+    charts = [item for item in elements if item["tag"] == "column_set"]
+    ordered = [r for _, group in f.cluster_rows(rows) for r in group]
+    assert len(charts) == len(ordered) == len(rows)
+    assert "均值 63.8%" in f.summary(rows)
+    for row, element in zip(ordered, charts):
         _, middle, right = element["columns"]
         chart = middle["elements"][0]
         value = row["avg24"]
