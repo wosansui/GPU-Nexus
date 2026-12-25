@@ -1215,14 +1215,11 @@ function App() {
           "",
         ]}
         rows={models.map((s) => [
-          <div>
-            <span className="modelname">
-              <ModelMark name={nameOf(s)} />
-              <b>{nameOf(s)}</b>
-              {s.engine && <span className="tag">{engineName(s)}</span>}
-            </span>
-            <Endpoints node={findNode(s.id)} service={s} />
-          </div>,
+          <span className="modelname">
+            <ModelMark name={nameOf(s)} />
+            <b>{nameOf(s)}</b>
+            {s.engine && <span className="tag">{engineName(s)}</span>}
+          </span>,
           badge(s.id),
           s.online && s.verified ? (
             <span className="tag">{group(s)}</span>
