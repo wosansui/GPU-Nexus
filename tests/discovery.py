@@ -21,6 +21,10 @@ def sample(port, model, ids, old=None, worker="44"):
     return c.parse("102", lines, old or {})
 
 
+named = sample(8201, "example/sample", [0])
+assert named["services"][0]["entries"][0]["modelId"] == "example/sample"
+private = sample(8201, "/data/weights/sample", [0])
+assert "modelId" not in private["services"][0]["entries"][0]
 a = sample(8201, "first", [0, 2])
 assert a["services"][0]["gpus"] == [0, 2]
 b = sample(8201, "next", [4, 5, 6, 7], a)

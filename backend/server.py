@@ -9,7 +9,7 @@ from fastapi import FastAPI, Request, HTTPException
 from fastapi.responses import FileResponse, JSONResponse
 import collector as c
 from guard import RULES
-from settings import STATE, DEMO, ROOT, NODES
+from settings import endpoint_view, STATE, DEMO, ROOT, NODES
 
 BASE = ROOT / "frontend"
 PORT = int(os.getenv("NEXUS_PORT", "8765"))
@@ -99,7 +99,13 @@ async def live(r: Request):
     return dict(
         now=int(time.time()),
         nodes=[
-            dict(h, cluster=NODES[h["id"]].get("cluster", "未分类"), ranges=NODES[h["id"]]["ports"], expected=NODES[h["id"]]["gpus"])
+            dict(
+                h,
+                cluster=NODES[h["id"]].get("cluster", "未分类"),
+                ranges=NODES[h["id"]]["ports"],
+                expected=NODES[h["id"]]["gpus"],
+                endpoint=endpoint_view(NODES[h["id"]].get("endpoint"), NODES[h["id"]]["ports"]),
+            )
             for h in c.snapshot()
         ],
         point=c.recent[-1] if c.recent else None,

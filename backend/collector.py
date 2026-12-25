@@ -468,6 +468,14 @@ def parse(key, lines, old, monitor=None):
             e["models"] = num(v)
         elif tag == "I":
             e["ident"] = v.split("/")[-1][:160]
+            # Preserve a safe served name without exposing absolute weight paths.
+            if (
+                not e.get("internal")
+                and e.get("models") == 200
+                and len(v) <= 160
+                and re.fullmatch(r"[a-zA-Z0-9_][a-zA-Z0-9_.:+-]*(/[a-zA-Z0-9_][a-zA-Z0-9_.:+-]*)?", v)
+            ):
+                e["modelId"] = v
         elif tag in ("M", "O"):
             k, _, raw = v.partition(" ")
             value = num(raw)

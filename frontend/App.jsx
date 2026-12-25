@@ -565,6 +565,119 @@ function ClusterTitle({ item, children }) {
     </div>
   );
 }
+function CopyValue({ value, label }) {
+  const [state, set] = useS("");
+  const timer = useRef();
+  useE(() => () => clearTimeout(timer.current), []);
+  async function copy(e) {
+    e.stopPropagation();
+    const el = e.currentTarget.querySelector("span");
+    try {
+      await navigator.clipboard.writeText(value);
+      set("已复制");
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(range);
+      set("请手动复制");
+    }
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => set(""), 1800);
+  }
+  return (
+    <button
+      type="button"
+      className="copyValue"
+      title={"复制 " + label + " · " + value}
+      aria-label={"复制 " + label + " " + value}
+      onClick={copy}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <span>{value}</span>
+      {state ? <small role="status">{state}</small> : <Copy size={13} />}
+    </button>
+  );
+}
+function PublicIPs({ nodes }) {
+  const ips = [...new Set(nodes.map((n) => n.endpoint?.ip).filter(Boolean))];
+  const pending = nodes.filter((n) => n.endpoint && !n.endpoint.ip).length;
+  if (!ips.length && !pending) return null;
+  return (
+    <div className="publicIPs">
+      公网 IP{" "}
+      {ips.map((ip) => (
+        <CopyValue key={ip} value={ip} label="公网 IP" />
+      ))}
+      {pending > 0 && (
+        <small>{nodes.length === 1 ? "待确认" : pending + " 台待确认"}</small>
+      )}
+    </div>
+  );
+}
+function address(node, { internal, models, ident, port }) {
+  return node?.online && !internal && models === 200 && ident
+    ? node.endpoint?.urls[port]
+    : null;
+}
+function searchAddress(n, s, port) {
+  return [
+    n?.endpoint?.ip,
+    ...(s?.entries || [])
+      .filter((e) => port == null || e.port === port)
+      .flatMap((e) => [address(n, e), e.modelId]),
+  ].join(" ");
+}
+function Endpoints({ node, service, port, detail = false }) {
+  if (!service?.entries?.length || (!detail && !node?.endpoint)) return null;
+  return (
+    <div className={detail ? "endpointDetail" : "endpointList"}>
+      {service.entries
+        .filter((e) => port == null || port === e.port)
+        .map((e) => {
+          const { internal, models, ident } = e;
+          const url = address(node, e);
+          const auth = url && node.endpoint.auth?.includes(String(e.port));
+          const checked = url && node.endpoint.checked;
+          const reason = !node?.online
+            ? "节点离线"
+            : internal
+              ? "仅内部入口"
+              : models !== 200 || !ident
+                ? "模型接口未核实"
+                : "公网映射待确认";
+          if (!detail && !url) return null;
+          return (
+            <div key={e.port}>
+              {detail && (
+                <small>
+                  {portLabel(service, e.port)} ·{" "}
+                  {url ? "Base URL · 在线状态来自节点内探测" : reason}
+                </small>
+              )}
+              {url && <CopyValue label="Base URL" value={url} />}
+              {auth && (
+                <small style={{ display: "block", color: "#ad5b09" }}>
+                  需鉴权 · 公网模型待核实
+                </small>
+              )}
+              {detail && checked && (
+                <small>
+                  公网核验 {checked} · {auth ? "未授权" : "当时模型 ID 一致"}
+                </small>
+              )}
+              {detail && node.online && e.models === 200 && e.modelId && (
+                <div className="modelId">
+                  Model ID <CopyValue label="Model ID" value={e.modelId} />
+                </div>
+              )}
+            </div>
+          );
+        })}
+    </div>
+  );
+}
 function ClusterCards({ groups, select }) {
   return (
     <div className="clusterCards">
@@ -595,52 +708,58 @@ function ClusterCards({ groups, select }) {
           return v.length ? sum(v, (s) => s.metrics[k]) : null;
         };
         return (
-          <button
+          <section
             key={item.name}
             className="panel clusterCard"
             style={{ "--accent": item.color }}
-            onClick={() => select(item.name)}
           >
-            <ClusterTitle item={item}>
-              <b>
-                {live.length}/{ns.length} 在线 ↗
-              </b>
-            </ClusterTitle>
-            {[
-              ["GPU 利用率", util],
-              ["显存占用", used],
-            ].map(([title, value]) => (
-              <div key={title} className="clusterBar">
-                <span>{title}</span>
-                <i>
-                  <em style={{ width: Math.min(100, value || 0) + "%" }} />
-                </i>
-                <strong>{value == null ? "—" : fmt(value, 1) + "%"}</strong>
-              </div>
-            ))}
-            <div className="clusterNumbers">
+            <button
+              type="button"
+              className="chooseGroup"
+              onClick={() => select(item.name)}
+            >
+              <ClusterTitle item={item}>
+                <b>
+                  {live.length}/{ns.length} 在线 ↗
+                </b>
+              </ClusterTitle>
               {[
-                ["在线模型", services.length],
-                ["运行中", fmt(total("num_running_reqs"))],
-                ["排队", fmt(total("num_queue_reqs"))],
-                ["输出 tok/s", fmt(total("gen_throughput"))],
-                ["空闲卡", idle],
-                ["告警", issues(ns).length],
-              ].map(([a, b]) => (
-                <span
-                  key={a}
-                  title={
-                    a === "空闲卡"
-                      ? "进程采样正常、无计算进程、利用率为零且显存占用低于 1 GiB"
-                      : a
-                  }
-                >
-                  {a}
-                  <strong>{b}</strong>
-                </span>
+                ["GPU 利用率", util],
+                ["显存占用", used],
+              ].map(([title, value]) => (
+                <div key={title} className="clusterBar">
+                  <span>{title}</span>
+                  <i>
+                    <em style={{ width: Math.min(100, value || 0) + "%" }} />
+                  </i>
+                  <strong>{value == null ? "—" : fmt(value, 1) + "%"}</strong>
+                </div>
               ))}
-            </div>
-          </button>
+              <div className="clusterNumbers">
+                {[
+                  ["在线模型", services.length],
+                  ["运行中", fmt(total("num_running_reqs"))],
+                  ["排队", fmt(total("num_queue_reqs"))],
+                  ["输出 tok/s", fmt(total("gen_throughput"))],
+                  ["空闲卡", idle],
+                  ["告警", issues(ns).length],
+                ].map(([a, b]) => (
+                  <span
+                    key={a}
+                    title={
+                      a === "空闲卡"
+                        ? "进程采样正常、无计算进程、利用率为零且显存占用低于 1 GiB"
+                        : a
+                    }
+                  >
+                    {a}
+                    <strong>{b}</strong>
+                  </span>
+                ))}
+              </div>
+            </button>
+            <PublicIPs nodes={ns} />
+          </section>
         );
       })}
     </div>
@@ -927,6 +1046,7 @@ function App() {
     open(null);
     setIssues(false);
   };
+  const findNode = (id) => inventory.find((n) => n.id === id);
   const badge = (id) => {
     const n = inventory.find((v) => v.id === id);
     return (
@@ -995,10 +1115,26 @@ function App() {
     models = [...services, ...online.flatMap(processInstances)].filter(
       (s) =>
         (!onlyIssues || !s.active || !s.source || !s.online || !s.verified) &&
-        matches([s.name, s.id, engineName(s), ...s.ports].join(" ")),
+        matches(
+          [
+            s.name,
+            s.id,
+            engineName(s),
+            ...s.ports,
+            searchAddress(findNode(s.id), s),
+          ].join(" "),
+        ),
     );
   const alerts = issues(nodes);
-  const filterPort = (p) => matches([p.port, p.id, p.s?.name].join(" "));
+  const filterPort = (p) =>
+    matches(
+      [
+        p.port,
+        p.id,
+        p.s?.name,
+        searchAddress(findNode(p.id), p.s, p.port),
+      ].join(" "),
+    );
   const monitored = nodes.filter(portEnabled),
     gpuOnly = nodes.filter((n) => !portEnabled(n));
   const portNote = gpuOnly.length > 0 && (
@@ -1031,7 +1167,9 @@ function App() {
       <input
         value={q}
         onChange={(e) => search(e.target.value)}
-        placeholder={page === 3 ? "端口、节点或模型" : "搜索模型、节点或端口"}
+        placeholder={
+          page === 3 ? "端口、节点、IP 或 URL" : "模型、节点、端口、IP 或 URL"
+        }
       />
     </label>
   );
@@ -1077,11 +1215,14 @@ function App() {
           "",
         ]}
         rows={models.map((s) => [
-          <span className="modelname">
-            <ModelMark name={nameOf(s)} />
-            <b>{nameOf(s)}</b>
-            {s.engine && <span className="tag">{engineName(s)}</span>}
-          </span>,
+          <div>
+            <span className="modelname">
+              <ModelMark name={nameOf(s)} />
+              <b>{nameOf(s)}</b>
+              {s.engine && <span className="tag">{engineName(s)}</span>}
+            </span>
+            <Endpoints node={findNode(s.id)} service={s} />
+          </div>,
           badge(s.id),
           s.online && s.verified ? (
             <span className="tag">{group(s)}</span>
@@ -1149,8 +1290,8 @@ function App() {
     <label className="search quick">
       <Search size={16} />
       <input
-        aria-label="搜索模型、节点或端口"
-        placeholder="搜索模型、节点或端口"
+        aria-label="模型、节点、端口、IP 或 URL"
+        placeholder="模型、节点、端口、IP 或 URL"
         value={q}
         onChange={(e) => search(e.target.value)}
         onKeyDown={(e) => {
@@ -1302,6 +1443,7 @@ function App() {
             <div>
               <b>GPU-{node.id}</b>
               <p>{nodeDetail(node)}</p>
+              {node.endpoint?.ip && <small>{node.endpoint.ip}</small>}
             </div>
             <strong>{pct(util)}</strong>
           </button>
@@ -1678,6 +1820,7 @@ function App() {
                                   set.map((p) => p.port).join("、") ||
                                   "暂无入口"}
                               </h3>
+                              <PublicIPs nodes={[n]} />
                               <p>
                                 {!n.ranges
                                   ? "仅列已知入口，范围待确认"
@@ -1743,12 +1886,19 @@ function App() {
                     badge(p.id),
                     <b className="mint">{p.port}</b>,
                     p.s ? (
-                      <button
-                        className="link"
-                        onClick={() => open({ id: p.id, port: p.port })}
-                      >
-                        {nameOf(p.s)} <ArrowUpRight size={13} />
-                      </button>
+                      <div>
+                        <button
+                          className="link"
+                          onClick={() => open({ id: p.id, port: p.port })}
+                        >
+                          {nameOf(p.s)} <ArrowUpRight size={13} />
+                        </button>
+                        <Endpoints
+                          node={findNode(p.id)}
+                          service={p.s}
+                          port={p.port}
+                        />
+                      </div>
                     ) : p.online && p.socket ? (
                       "未识别模型"
                     ) : (
@@ -1970,6 +2120,8 @@ function App() {
                   {s && (
                     <>
                       <h3>服务详情</h3>
+                      <PublicIPs nodes={[n]} />
+                      <Endpoints node={n} service={s} detail />
                       <KV
                         data={{
                           服务端口: servicePorts(s),

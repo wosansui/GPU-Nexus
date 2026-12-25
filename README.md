@@ -43,6 +43,12 @@ python backend/server.py
 
 从 [节点模板](config/nodes.example.json) 创建自己的配置，设置 `NEXUS_NODES` 指向该文件，再重启服务。目标机需要 Linux、NVIDIA 驱动和已验证的 SSH 别名。配置、历史数据、TLS 证书及飞书密钥留在自己的环境里。
 
+### 显示模型入口
+
+可在私有节点配置中添加可选的 `endpoint` 对象。用 `ip` 指定入口 IPv4，`ports` 将业务端口字符串映射到外部端口整数，例如 `{"8100": 9100}`。`scheme` 默认使用 `https`，也可设为 `http`。`prefix` 默认使用 `/v1`。
+
+集群卡片合并相同 IP。模型部署和端口管理只在节点在线、模型列表探测成功且端口已有映射时显示可复制的 Base URL。节点内探测无法证明公网实时可达。可用 `auth` 列出需要鉴权的业务端口字符串。只有在逐个比对其余入口的模型 ID 后，才填写可选的 `checked` 核验日期（YYYY-MM-DD）。配置的地址对所有获准查看看板的人可见，设置 `visible` 为 `false` 可让后端隐藏该节点的公网信息。请勿在配置中填入 API 密钥。
+
 [部署指南](docs/DEPLOYMENT.md) 包含 Linux 常驻运行、Windows 启动、只读分享、日报定时发送和备份恢复。测试命令为 `python tests/run.py`。
 
 ## 目录
